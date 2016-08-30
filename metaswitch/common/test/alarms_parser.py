@@ -33,6 +33,7 @@
 import unittest
 from metaswitch.common.alarms import CLEARED, CRITICAL
 from metaswitch.common.alarms_parser import parse_alarms_file, render_alarm
+from metaswitch.common.logging_config import prepare_for_logging
 
 class AlarmsParserTestCase(unittest.TestCase):
     def testValidFile(self):
@@ -42,6 +43,10 @@ class AlarmsParserTestCase(unittest.TestCase):
         self.assertEqual(test_alarm[1], 1000, msg="Incorrect index.")
         self.assertIn(CLEARED, test_alarm[2], msg="No cleared state.")
         self.assertIn(CRITICAL, test_alarm[2], msg="No critical state.")
+
+    def testEncodingFunction(self):
+        encoded_string = prepare_for_logging(u"\xc2\xa3hello")
+        self.assertEqual(encoded_string, ['\xc3\x82\xc2\xa3hello'], msg="Incorrect encoded string")
 
     def testInvalidCause(self):
         self.assertRaisesRegexp(AssertionError,
