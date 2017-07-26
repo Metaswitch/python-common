@@ -20,7 +20,7 @@ import bcrypt
 import time
 import signal
 from urllib import quote
-from Crypto.Cipher import Blowfish
+from Crypto.Cipher import AES
 from fcntl import flock, LOCK_EX, LOCK_NB
 
 _log = logging.getLogger("metaswitch.utils")
@@ -205,7 +205,7 @@ def encrypt_password(password, key):
     To avoid ambiguity when decoding, password should be a unicode string.
     """
     binary = password.encode("utf-8")
-    encrypted = encrypt_with_blowfish(binary, key)
+    encrypted = encrypt_with_AES(binary, key)
     encoded = base64.b64encode(encrypted, BASE64_ALT_CHARS)
     encoded = encoded.rstrip("=")
     return "b%s" % encoded
@@ -223,7 +223,7 @@ def decrypt_password(encoded_password, key):
     num_pad_chars = (-len(b64_encoded)) % 4
     b64_encoded += "=" * num_pad_chars
     ciphertext = base64.b64decode(b64_encoded, BASE64_ALT_CHARS)
-    return decrypt_with_blowfish(ciphertext, key).decode("utf-8")
+    return decrypt_with_AES(ciphertext, key).decode("utf-8")
 
 def _pad(input, block_size):
     """
@@ -243,28 +243,29 @@ def _un_pad(input):
     assert idx >= 0
     return input[:idx]
 
-def encrypt_with_blowfish(plaintext, key):
+def encrypt_with_AES(plaintext, key):
     """
     Encrypts the given plaintext, which should already be encoded as a binary
     str (not a unicode) with the given key.  Performs the required padding
     automatically.
     """
     assert isinstance(plaintext, str), "Plaintext should be a binary string"
-    iv = os.urandom(8)
+    iv = os.urandom(16)
     padded = _pad(plaintext, 8)
-    bf = Blowfish.new(key, Blowfish.MODE_CBC, IV=iv)
-    ciphertext = bf.encrypt(padded)
+    encryption_suite = AES.new(key, AES.MODE_CBC, IV=iv)
+    ciphertext = encryption_suite.encrypt(padded)
+
     return iv + ciphertext
 
-def decrypt_with_blowfish(ciphertext, key):
+def decrypt_with_AES(ciphertext, key):
     """
-    Decrypts a string encrypted with "encrypt_with_blowfish".  Undoes any
+    Decrypts a string encrypted with "encrypt_with_AES".  Undoes any
     padding.
     """
-    iv = ciphertext[:8]
-    ciphertext = ciphertext[8:]
-    bf = Blowfish.new(key, Blowfish.MODE_CBC, IV=iv)
-    plaintext = bf.decrypt(ciphertext)
+    iv = ciphertext[:16]
+    ciphertext = ciphertext[16:]
+    decryption_suite = AES.new(key, AES.MODE_CBC, IV=iv)
+    plaintext = decryption_suite.decrypt(ciphertext)
     plaintext = _un_pad(plaintext)
     return plaintext
 
