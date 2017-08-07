@@ -9,15 +9,16 @@
 
 import logging
 import unittest
+import os
 from metaswitch.common.utils import _HUMAN_SAFE_ALPHABET, _URL_SAFE_ALPHABET, \
     create_secure_mixed_case_human_readable_id
 from metaswitch.common.utils import (create_secure_human_readable_id,
                                      create_secure_url_safe_id,
                                      correct_human_readable_id,
                                      encrypt_password,
-                                     encrypt_with_blowfish,
+                                     encrypt_with_AES,
                                      decrypt_password,
-                                     decrypt_with_blowfish,
+                                     decrypt_with_AES,
                                      hash_password,
                                      is_password_correct,
                                      append_url_params,
@@ -96,33 +97,37 @@ class UtilsTestCase(unittest.TestCase):
         self.assertEquals(_un_pad("foo\x80"), "foo")
         self.assertRaises(AssertionError, _un_pad, "foo")
 
-    def test_encrypt_with_blowfish(self):
-        a = encrypt_with_blowfish("foo", "bar")
-        b = encrypt_with_blowfish("foo", "bar")
+    def test_encrypt_with_AES(self):
+        # AES key must be either 16, 24, or 32 bytes long
+        key = os.urandom(16)
+        a = encrypt_with_AES("password", key)
+        b = encrypt_with_AES("password", key)
         self.assertNotEqual(a, b)
-        self.assertNotEqual(a, "foo")
-        ad = decrypt_with_blowfish(a, "bar")
-        bd = decrypt_with_blowfish(b, "bar")
-        self.assertEquals(ad, "foo")
-        self.assertEquals(bd, "foo")
+        self.assertNotEqual(a, "password")
+        ad = decrypt_with_AES(a, key)
+        bd = decrypt_with_AES(b, key)
+        self.assertEquals(ad, "password")
+        self.assertEquals(bd, "password")
 
     def test_encrypt_password(self):
-        a = encrypt_password(u"foo", "bar")
-        b = encrypt_password(u"foo", "bar")
+        # AES key must be either 16, 24, or 32 bytes long
+        key = os.urandom(16)
+        a = encrypt_password(u"password", key)
+        b = encrypt_password(u"password", key)
         self.assertTrue(b[0] == a[0] == 'b')
         self.assertNotEqual(a, b)
-        self.assertNotEqual(a, "foo")
-        ad = decrypt_password(unicode(a), "bar")
-        bd = decrypt_password(b, "bar")
-        self.assertEquals(ad, u"foo")
-        self.assertEquals(bd, u"foo")
+        self.assertNotEqual(a, "password")
+        ad = decrypt_password(unicode(a), key)
+        bd = decrypt_password(b, key)
+        self.assertEquals(ad, u"password")
+        self.assertEquals(bd, u"password")
         try:
-            bdw = decrypt_password(b, "bar2")
+            bdw = decrypt_password(b, "wrong_key")
         except:
             # May fail to decode the unicode.
             pass
         else:
-            self.assertNotEqual(bdw, "foo")
+            self.assertNotEqual(bdw, "password")
 
     def test_hash_password(self):
         def test_password(p):
